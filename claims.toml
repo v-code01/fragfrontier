@@ -1,0 +1,50 @@
+# Machine-checkable claims for fragfrontier. Each maps to an assertion in
+# tools/verify.py, recomputed from results/runs.jsonl independently of src/analyze.
+
+[env]
+cluster = "minikube two-node (real kube scheduler, --nodes 2)"
+gpu = "fake integer extended resource example.com/gpu = 4 per node (node-status patch; pause pods; no GPU compute)"
+gpus_per_node = 4
+nodes = 2
+
+[[claim]]
+id = "P1"
+name = "fragmentation is a hard wall"
+statement = "With 4 GPUs free but split 2+2 across nodes, a 4-GPU pod stays Pending (insufficient GPU on every node) and the state is stable."
+pool_free = 4
+free_split = "2+2"
+big_phase = "Pending"
+stable = true
+held = true
+
+[[claim]]
+id = "P2"
+name = "consolidation fits"
+statement = "With the same 4 GPUs free but all on one node, the 4-GPU pod schedules and Runs on the empty node."
+pool_free = 4
+most_free_node = 4
+big_phase = "Running"
+held = true
+
+[[claim]]
+id = "P3"
+name = "no defragmentation"
+statement = "In the fragmented layout the 4-GPU pod remains Pending on re-check and no pinned small pod is migrated -- the default scheduler never defragments."
+big_phase = "Pending"
+small_unmoved = true
+held = true
+
+[[claim]]
+id = "P4"
+name = "frontier is the most-free node, not the pool"
+statement = "The largest single-pod GPU request that schedules equals the most-free node: 2 fragmented (below the 4 free pool total), 4 consolidated."
+frag_largest = 2
+frag_pool_free = 4
+cons_largest = 4
+held = true
+
+[[control]]
+name = "scheduler is GPU-placement-blind"
+statement = "A batch of four 1-GPU pods placed naturally packed 0/4 onto one node -- not GPU-balanced. The default scheduler does not score on the GPU resource."
+distribution = "0/4"
+gpu_balanced = false

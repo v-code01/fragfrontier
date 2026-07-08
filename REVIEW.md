@@ -1,0 +1,50 @@
+# Pre-ship review: fragfrontier
+
+Reviewed against PREREG.md and the factory rigor bar before publish.
+
+## Findings (all held)
+
+- **P1** frag_wall: with 4 GPUs free but split 2+2 across the two nodes, a 4-GPU pod
+  is Pending ("insufficient example.com/gpu" on every node) and stable across a
+  re-check. No single node has 4 free, and the request is indivisible.
+- **P2** consolidated_fits: with the same 4 GPUs free but all on one node (4 used on
+  A, B empty), the 4-GPU pod Runs on node B. Same free-GPU total as P1, opposite
+  outcome -- placement, not capacity, is decisive.
+- **P3** no_defrag: in the fragmented layout the 4-GPU pod stays Pending and the
+  pinned small pods do not move. The default scheduler never migrates running pods to
+  consolidate; rescheduling is out-of-tree (the descheduler). The wall is permanent.
+- **P4** frontier (headline): the largest single-pod GPU request that schedules
+  equals the most-free node -- 2 in the fragmented layout (below the 4-GPU free pool
+  total), 4 in the consolidated layout. Fragmentation halves the largest schedulable
+  job at a fixed free total.
+
+## Honesty / disclosure
+
+- The GPU is a fake integer extended resource (node-status patch, pause pods, no GPU
+  compute). Disclosed in README and PREREG. Fragmentation is a property of indivisible
+  per-node bin-packing, identical for `example.com/gpu` and `nvidia.com/gpu`.
+- The small-pod layouts are constructed via `nodeName` pinning; this is disclosed as
+  deliberate construction of the fragmented state (which in production arises from
+  churn). The load-bearing claim is the CONSEQUENCE of fragmentation and the
+  scheduler's lack of defragmentation, both real.
+- Recorded control (natural_placement_control): the default scheduler packed a batch
+  of four 1-GPU pods 0/4 onto one node -- it is GPU-placement-blind, not
+  GPU-balancing. This is disclosed so the study does NOT claim "the scheduler spreads
+  and thereby fragments"; it claims the scheduler is indifferent to GPU placement and
+  offers no defragmentation, so fragmentation (however it arises) is a permanent wall.
+- All results are exact API-state counts, not timings -- deterministic.
+
+## Verification
+
+- `tools/verify.py` shares no code with `src/` or `analyze.py`; it re-reads
+  `results/runs.jsonl` and re-derives every prediction (free-per-node sums, most-free
+  node, largest running probe size, and the fragmented-frontier-below-pool check) with
+  its own arithmetic. Exits non-zero on mismatch. VERIFY OK.
+- Gate green: ruff, mypy --strict, pytest (6), pure-ASCII, no env leak, verify.
+
+## Verdict
+
+SHIP. All four pre-registered predictions held; the headline (P4, the schedulable
+frontier is the most-free node not the pool) is a clean, deterministic contrast at a
+fixed free-GPU total, with the GPU-blindness of the default scheduler disclosed as a
+control so no claim is overstated.
