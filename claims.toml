@@ -10,10 +10,12 @@ nodes = 2
 [[claim]]
 id = "P1"
 name = "fragmentation is a hard wall"
-statement = "With 4 GPUs free but split 2+2 across nodes, a 4-GPU pod stays Pending (insufficient GPU on every node) and the state is stable."
+statement = "With 4 GPUs free but split 2+2 across nodes, a 4-GPU pod stays Pending with recorded reason 'Insufficient example.com/gpu' and is stable across a ~30s observation window."
 pool_free = 4
 free_split = "2+2"
 big_phase = "Pending"
+unsched_reason_contains = "Insufficient example.com/gpu"
+observation_secs = 30
 stable = true
 held = true
 
@@ -29,9 +31,10 @@ held = true
 [[claim]]
 id = "P3"
 name = "no defragmentation"
-statement = "In the fragmented layout the 4-GPU pod remains Pending on re-check and no pinned small pod is migrated -- the default scheduler never defragments."
-big_phase = "Pending"
-small_unmoved = true
+statement = "The 4-GPU pod is still Pending at the end of a ~30s window with the pinned layout intact; the scheduler produced no consolidation. Permanence is architectural: kube-scheduler only binds Pending pods and never migrates Running ones (rescheduling is the out-of-tree descheduler)."
+big_phase_final = "Pending"
+observation_secs = 30
+layout_intact = true
 held = true
 
 [[claim]]

@@ -5,14 +5,18 @@ Reviewed against PREREG.md and the factory rigor bar before publish.
 ## Findings (all held)
 
 - **P1** frag_wall: with 4 GPUs free but split 2+2 across the two nodes, a 4-GPU pod
-  is Pending ("insufficient example.com/gpu" on every node) and stable across a
-  re-check. No single node has 4 free, and the request is indivisible.
+  is Pending with the recorded PodScheduled reason `Unschedulable` and message
+  containing `Insufficient example.com/gpu` (verify.py asserts this), and it stays
+  Pending across all samples of a ~30s observation window. No single node has 4 free,
+  and the request is indivisible.
 - **P2** consolidated_fits: with the same 4 GPUs free but all on one node (4 used on
   A, B empty), the 4-GPU pod Runs on node B. Same free-GPU total as P1, opposite
   outcome -- placement, not capacity, is decisive.
-- **P3** no_defrag: in the fragmented layout the 4-GPU pod stays Pending and the
-  pinned small pods do not move. The default scheduler never migrates running pods to
-  consolidate; rescheduling is out-of-tree (the descheduler). The wall is permanent.
+- **P3** no_defrag: the 4-GPU pod is still Pending at the end of the ~30s window and
+  the pinned layout is intact (the scheduler produced no consolidation). Permanence is
+  an architectural fact, not an extrapolation from 30s: the kube-scheduler only binds
+  Pending pods and never migrates Running ones, so it cannot consolidate the split
+  free GPUs; rescheduling is the out-of-tree descheduler.
 - **P4** frontier (headline): the largest single-pod GPU request that schedules
   equals the most-free node -- 2 in the fragmented layout (below the 4-GPU free pool
   total), 4 in the consolidated layout. Fragmentation halves the largest schedulable
@@ -41,6 +45,20 @@ Reviewed against PREREG.md and the factory rigor bar before publish.
   node, largest running probe size, and the fragmented-frontier-below-pool check) with
   its own arithmetic. Exits non-zero on mismatch. VERIFY OK.
 - Gate green: ruff, mypy --strict, pytest (6), pure-ASCII, no env leak, verify.
+
+## Pre-ship review fixes applied
+
+Two honesty-of-evidence items from the review were fixed (no falsification, no
+numbers changed):
+1. P1/P3 originally called the wall "permanent" on ~6s of observation and P3's
+   "small pods unmoved" was a millisecond-window comparison of pinned (a priori
+   immovable) pods -- carrying no evidence. Fixed: the big pod's phase is now sampled
+   across a ~30s window (all Pending recorded), and P3 is rescoped to "still Pending
+   at end of window + layout intact," with permanence attributed explicitly to the
+   architectural fact (no in-tree rescheduling), not to the 30s.
+2. The "insufficient GPU on every node" reason was asserted but never recorded. Fixed:
+   the runner now captures the PodScheduled condition reason/message, and verify.py
+   asserts the message contains `Insufficient` and `example.com/gpu`.
 
 ## Verdict
 

@@ -1,5 +1,5 @@
-{"scenario": "frag_wall", "free_per_node": {"frag": 2, "frag-m02": 2}, "pool_free": 4, "big_phase": "Pending", "stable": true}
-{"scenario": "no_defrag", "big_phase": "Pending", "small_nodes_before": {"f1": "frag", "f2": "frag-m02"}, "small_nodes_after": {"f1": "frag", "f2": "frag-m02"}, "small_unmoved": true}
+{"scenario": "frag_wall", "free_per_node": {"frag": 2, "frag-m02": 2}, "pool_free": 4, "big_phase": "Pending", "phase_samples": ["Pending", "Pending", "Pending", "Pending", "Pending"], "observation_secs": 30, "stable": true, "unsched_reason": "Unschedulable", "unsched_message": "0/2 nodes are available: 2 Insufficient example.com/gpu. preemption: 0/2 nodes are available: 2 No preemption victims found for incoming pod."}
+{"scenario": "no_defrag", "big_phase_final": "Pending", "observation_secs": 30, "layout_intact": true}
 {"scenario": "consolidated_fits", "free_per_node": {"frag": 0, "frag-m02": 4}, "pool_free": 4, "big_phase": "Running", "big_node": "frag-m02"}
 {"scenario": "frontier", "frag_free_per_node": {"frag": 2, "frag-m02": 2}, "frag_sizes": {"2": "Running", "3": "Pending", "4": "Pending"}, "frag_largest": 2, "frag_frontier_is_max_node": true, "cons_free_per_node": {"frag": 0, "frag-m02": 4}, "cons_sizes": {"2": "Running", "3": "Running", "4": "Running"}, "cons_largest": 4, "cons_frontier_is_max_node": true}
 {"scenario": "natural_placement_control", "distribution": {"frag": 0, "frag-m02": 4}, "gpu_balanced": false}

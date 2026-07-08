@@ -55,6 +55,16 @@ def node_of(name: str) -> str:
     return p.stdout.strip() if p.returncode == 0 else ""
 
 
+def unsched(name: str) -> tuple[str, str]:
+    """The PodScheduled condition reason and message (why the scheduler could not
+    place the pod)."""
+    r = kubectl(["get", "pod", name, "-o",
+                 "jsonpath={.status.conditions[?(@.type=='PodScheduled')].reason}"], check=False)
+    m = kubectl(["get", "pod", name, "-o",
+                 "jsonpath={.status.conditions[?(@.type=='PodScheduled')].message}"], check=False)
+    return r.stdout.strip(), m.stdout.strip()
+
+
 def wait_running(name: str, timeout: int = 20) -> None:
     for _ in range(timeout):
         if phase(name) == "Running":
@@ -101,24 +111,30 @@ def main() -> int:
     frag_free = f.free_per_node(capacity, frag_used)
     kubectl(["create", "-f", "-"], stdin=pod_yaml("big", 4))
     time.sleep(6)
-    big_phase_1 = phase("big")
-    time.sleep(6)
-    big_stable = phase("big") == big_phase_1
-    small_nodes_before = {"f1": node_of("f1"), "f2": node_of("f2")}
+    # sample the phase across an extended (~30s) observation window
+    big_samples = [phase("big")]
+    for _ in range(4):
+        time.sleep(6)
+        big_samples.append(phase("big"))
+    reason, message = unsched("big")
+    big_stable = all(p == big_samples[0] for p in big_samples)
     rows.append({"scenario": "frag_wall", "free_per_node": frag_free,
-                 "pool_free": f.pool_free(frag_free), "big_phase": big_phase_1,
-                 "stable": big_stable})
+                 "pool_free": f.pool_free(frag_free), "big_phase": big_samples[0],
+                 "phase_samples": big_samples, "observation_secs": 30,
+                 "stable": big_stable, "unsched_reason": reason,
+                 "unsched_message": message})
     print(f"  P1 frag_wall: free_per_node={frag_free} pool_free={f.pool_free(frag_free)} "
-          f"big={big_phase_1} stable={big_stable}")
+          f"big={big_samples[0]} stable={big_stable} reason={reason}")
 
-    # --- P3: no defragmentation (uses the still-Pending big from P1) ---
-    small_nodes_after = {"f1": node_of("f1"), "f2": node_of("f2")}
-    rows.append({"scenario": "no_defrag", "big_phase": phase("big"),
-                 "small_nodes_before": small_nodes_before,
-                 "small_nodes_after": small_nodes_after,
-                 "small_unmoved": small_nodes_before == small_nodes_after})
-    print(f"  P3 no_defrag: big={phase('big')} small_unmoved="
-          f"{small_nodes_before == small_nodes_after}")
+    # --- P3: no defragmentation. Empirically the 4-GPU pod stays Pending across the
+    # whole observation window while the pinned layout is intact; architecturally the
+    # kube-scheduler only binds Pending pods and never migrates Running ones, so it
+    # cannot consolidate the 2+2 free GPUs (rescheduling is the out-of-tree
+    # descheduler). The pinned small pods staying put confirms the layout held.
+    layout_intact = node_of("f1") == na and node_of("f2") == nb
+    rows.append({"scenario": "no_defrag", "big_phase_final": big_samples[-1],
+                 "observation_secs": 30, "layout_intact": layout_intact})
+    print(f"  P3 no_defrag: big_final={big_samples[-1]} layout_intact={layout_intact}")
     clean()
 
     # --- P2: consolidated layout fits ---

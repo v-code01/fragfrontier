@@ -26,10 +26,12 @@ def main() -> int:
         "# Two-node cluster, G=4 fake GPUs per node. Exact API-state facts.",
         "",
         f"frag_wall free_per_node {w['free_per_node']} pool_free {w['pool_free']} "
-        f"big_phase {w['big_phase']} stable {w['stable']}",
+        f"big_phase {w['big_phase']} stable {w['stable']} "
+        f"observation_secs {w['observation_secs']} unsched_reason {w['unsched_reason']}",
         f"consolidated_fits free_per_node {c['free_per_node']} pool_free {c['pool_free']} "
         f"big_phase {c['big_phase']} big_node {c['big_node']}",
-        f"no_defrag big_phase {d['big_phase']} small_unmoved {d['small_unmoved']}",
+        f"no_defrag big_phase_final {d['big_phase_final']} "
+        f"observation_secs {d['observation_secs']} layout_intact {d['layout_intact']}",
         f"frontier frag_largest {fr['frag_largest']} frag_sizes {fr['frag_sizes']} "
         f"cons_largest {fr['cons_largest']} cons_sizes {fr['cons_sizes']}",
         f"natural_placement_control distribution {ctl['distribution']} "

@@ -9,8 +9,8 @@ A multi-GPU request is indivisible: it must fit on a single node. So the largest
 cluster can schedule is bounded by its *most-free node*, not by the free-GPU pool
 total. This study drives a real two-node cluster (minikube `--nodes 2`, 4 GPUs each)
 and measures that wall exactly, along with the fact that the default scheduler has no
-way out of it -- it does not balance GPUs when placing pods, and it never migrates
-running pods to consolidate free capacity.
+way out of it -- it does not balance GPUs when placing pods, and it has no in-tree
+mechanism to migrate running pods and consolidate free capacity.
 
 ## The GPU is a fake integer resource (disclosed)
 
@@ -27,18 +27,20 @@ job sizes over time.
 
 | # | Scenario | Result |
 |---|----------|--------|
-| P1 | Fragmented: 2 GPUs used per node (**4 free**, split 2+2) | 4-GPU pod **Pending** (insufficient GPU on every node), **stable** -- a permanent wall |
+| P1 | Fragmented: 2 GPUs used per node (**4 free**, split 2+2) | 4-GPU pod **Pending** with recorded reason `Insufficient example.com/gpu` on every node, **stable** across a ~30s window |
 | P2 | Consolidated: 4 used on node A, node B empty (**same 4 free**, on one node) | 4-GPU pod **Runs** on node B |
-| P3 | Fragmented layout, re-checked | 4-GPU pod still **Pending**, pinned small pods **unmoved** -- no defragmentation |
+| P3 | Fragmented layout, end of the ~30s window | 4-GPU pod still **Pending**, pinned layout intact -- the scheduler produced no consolidation |
 | P4 | Largest single-pod GPU request that schedules, per layout | Fragmented **2**, consolidated **4** -- the frontier is the most-free node, not the pool |
 
 **The headline (P4):** the schedulable frontier is the most-free *node*, not the
 pool. With 4 GPUs free either way, the largest job that fits collapses from 4
 (consolidated) to 2 (fragmented) -- fragmentation halves the largest schedulable job
 at a fixed free total. P1 and P2 are the same 4 free GPUs with opposite outcomes, so
-placement, not capacity, is decisive; P3 shows the wall is permanent because the
-default scheduler never defragments (rescheduling lives in the out-of-tree
-descheduler).
+placement, not capacity, is decisive. P3 records the 4-GPU pod still Pending at the end
+of a ~30s observation window with the pinned layout intact; the wall is *permanent*
+not merely because of those 30s but architecturally -- the kube-scheduler only binds
+Pending pods and never migrates Running ones, so it cannot consolidate the split free
+GPUs. Rescheduling is the out-of-tree descheduler; there is no in-tree defragmentation.
 
 **Disclosed control -- the scheduler is GPU-placement-blind.** The default scheduler
 does not score on the GPU resource, so it neither creates nor prevents fragmentation
